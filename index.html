@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="icon shorcut" href="https://mattprofe.com.ar/alumno/metask/app184/icono/file.ico">
+
+    <title>184 - Buscador de Clientes y Barrios</title>
+    <script src="https://unpkg.com/qrious@4.0.2/dist/qrious.js"></script>
+</head>
+<body>
+
+<div class="container mt-4 mb-5">
+    <h2>Buscador de Clientes</h2>
+    
+    <div class="mb-3">
+        <input type="text" id="browser" name="browser" list="browsers" class="form-control d-inline-block w-auto" autocomplete="off" placeholder="Cargando datos en tiempo real..." disabled>
+        <datalist id="browsers"></datalist>
+        <button onclick="ejecutarBusqueda()" class="btn btn-primary">Buscar</button>
+    </div>
+
+    <div class="mt-4">
+        <ul class="list-group list-group-horizontal mb-2">
+            <li class="list-group-item w-25 fw-bold">Cliente:</li>
+            <li class="list-group-item w-75" id="nombre">-</li>
+        </ul>
+        <ul class="list-group list-group-horizontal mb-2">
+            <li class="list-group-item w-25 fw-bold">Zona:</li>
+            <li class="list-group-item w-75" id="zona">-</li>
+        </ul>
+        <ul class="list-group list-group-horizontal mb-2">
+            <li class="list-group-item w-25 fw-bold">Barrio:</li>
+            <li class="list-group-item w-75" id="barrio">-</li>
+        </ul>
+        <ul class="list-group list-group-horizontal mb-3">
+            <li class="list-group-item w-25 fw-bold">Lote:</li>
+            <li class="list-group-item w-75" id="lote">-</li>
+        </ul>
+        <a href="#" id="btn-como-llegar" target="_blank" class="btn btn-success disabled">Cómo llegar</a>
+        <a href="#" id="btn-ver-mapa" target="_blank" class="btn btn-link disabled">Ver mapa</a>
+    </div>
+
+    <hr class="my-5">
+
+    <h2>Buscador de Barrios</h2>
+    <div class="mb-3">
+        <input type="text" id="browserBarrio" list="barriosList" class="form-control d-inline-block w-auto" autocomplete="off" placeholder="Cargando barrios..." disabled>
+        <datalist id="barriosList"></datalist>
+        <button onclick="ejecutarBusquedaBarrio()" class="btn btn-primary">Buscar</button>
+    </div>
+    
+    <!-- Contenedor donde se insertará el resultado -->
+    <div id="resultado-barrio" class="mt-4">
+        <!-- Resultado dinámico -->
+    </div>
+
+    <hr class="my-5">
+
+    <h2>Generador de Qr</h2>
+    <div class="mb-3">
+        <input type="text" id="qrrr" class="form-control d-inline-block w-auto" autocomplete="off">
+        <button onclick="qr()" class="btn btn-primary">Generar</button>
+    </div>
+    <div id="qrsasa">
+    </div>
+</div>
+
+<script>
+    function qr(){
+        codigo = document.getElementById("qrrr").value
+        imagen = document.createElement("img");
+        new QRious({
+            element: imagen,
+            value: codigo,
+            size: 250,
+            backgroundAlpha: 0,
+            foreground: "black",
+            level: "H",
+        });
+        document.getElementById("qrsasa").innerHTML = "";
+        document.getElementById("qrsasa").appendChild(imagen)
+    }
+    
+    let tablaClientes = [];
+    let tablaBarrios = []; 
+
+    document.addEventListener("DOMContentLoaded", () => {
+        // --- 1. CARGA DEL EXCEL DE CLIENTES ---
+        const docIdClientes = "1PLYxIrPX3caXtg1wW4te5XwCcJ1P4yr8sVPJsqxz-70"; 
+        const gidClientes = "0"; 
+        const urlGoogleSheetsClientes = `https://docs.google.com/spreadsheets/d/${docIdClientes}/export?format=csv&gid=${gidClientes}`;
+
+        fetch(urlGoogleSheetsClientes)
+            .then(response => {
+                if (!response.ok) throw new Error("No se pudo conectar con Google Sheets (Clientes)");
+                return response.text();
+            })
+            .then(textoCSV => {
+                const datalist = document.getElementById("browsers");
+                let opcionesHTML = "";
+                const renglones = textoCSV.split(/\r\n|\r|\n/);
+
+                for (let i = 1; i < renglones.length; i++) {
+                    let renglonLimpio = renglones[i].trim();
+                    if (renglonLimpio === "") continue;
+
+                    let columnas = renglonLimpio.split(",");
+                    
+                    let cliente = columnas[0] || '';
+                    let barrio = columnas[1] || '';
+                    let lote = columnas[2] || '';
+                    let lote2 = columnas[3] || '';
+                    let zona = columnas[4] || '';
+                    let coordenada = columnas[5] || '';
+
+                    if (cliente !== "") {
+                        tablaClientes.push({
+                            nombre: cliente,
+                            barrio: barrio,
+                            lote: lote,
+                            lote2: lote2,
+                            zona: zona,
+                            coordenada: coordenada
+                        });
+                        opcionesHTML += `<option value="${cliente}"></option>`;
+                    }
+                }
+                datalist.innerHTML = opcionesHTML;
+                
+                const inputBrowser = document.getElementById("browser");
+                if (inputBrowser) {
+                    inputBrowser.placeholder = "Escribe el nombre de un cliente...";
+                    inputBrowser.disabled = false;
+                }
+            })
+            .catch(error => {
+                console.error("Error al cargar la hoja de clientes:", error);
+                document.getElementById("browser").placeholder = "Error al cargar datos desde la nube";
+            });
+
+        // --- 2. CARGA DEL NUEVO EXCEL DE BARRIOS ---
+        const docIdBarrios = "1jxzVfvGP4YopQbSciCbFeB4TbYQHrG-GR_lzvYKMRQw";
+        const urlGoogleSheetsBarrios = `https://docs.google.com/spreadsheets/d/${docIdBarrios}/export?format=csv&gid=0`;
+
+        fetch(urlGoogleSheetsBarrios)
+            .then(response => {
+                if (!response.ok) throw new Error("No se pudo conectar con Google Sheets (Barrios)");
+                return response.text();
+            })
+            .then(textoCSV => {
+                const datalist = document.getElementById("barriosList");
+                let opcionesHTML = "";
+                const renglones = textoCSV.split(/\r\n|\r|\n/);
+
+                for (let i = 1; i < renglones.length; i++) {
+                    let renglonLimpio = renglones[i].trim();
+                    if (renglonLimpio === "") continue;
+
+                    let columnas = renglonLimpio.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/).map(col => col.replace(/(^"|"$)/g, ''));
+                    
+                    let id = columnas[0] || '';
+                    let nombre = columnas[1] || '';
+                    let mapa = columnas[2] || '';
+                    let tipo = columnas[3] || '';
+                    let detalle = columnas[4] || '';
+                    let tortuga = columnas[5] || '';
+                    let proveedores = columnas[6] || '';
+                    let principal = columnas[7] || '';
+                    let toma = columnas[8] || '';
+
+                    if (nombre !== "") {
+                        tablaBarrios.push({
+                            id: id,
+                            nombre: nombre,
+                            mapa: mapa,
+                            tipo: tipo,
+                            detalle: detalle,
+                            tortuga: tortuga,
+                            proveedores: proveedores,
+                            principal: principal,
+                            toma: toma
+                        });
+                        
+                        opcionesHTML += `<option value="${nombre}"></option>`;
+                        if(toma.trim() !== "") {
+                            opcionesHTML += `<option value="${toma}"></option>`;
+                        }
+                    }
+                }
+                datalist.innerHTML = opcionesHTML;
+                
+                const inputBarrio = document.getElementById("browserBarrio");
+                if (inputBarrio) {
+                    inputBarrio.placeholder = "Escribe nombre de barrio o toma...";
+                    inputBarrio.disabled = false;
+                }
+            })
+            .catch(error => {
+                console.error("Error al cargar la hoja de barrios:", error);
+                document.getElementById("browserBarrio").placeholder = "Error al cargar datos desde la nube";
+            });
+    });
+
+    // --- BÚSQUEDA DE CLIENTES ---
+    function ejecutarBusqueda() {
+        const valorBuscado = document.getElementById("browser").value.trim();
+        
+           if (valorBuscado === "") {
+            alert("escribi el nombre pajero.");
+            return;
+        }
+
+
+        const clienteEncontrado = tablaClientes.find(c => c.nombre.toLowerCase() === valorBuscado.toLowerCase());
+
+        if (clienteEncontrado) {
+            document.getElementById("nombre").textContent = clienteEncontrado.nombre;
+            document.getElementById("zona").textContent = clienteEncontrado.zona ? clienteEncontrado.zona.trim() : "-";
+            
+            let nombreBarrio = clienteEncontrado.barrio ? clienteEncontrado.barrio.trim() : "";
+            document.getElementById("barrio").textContent = nombreBarrio !== "" ? nombreBarrio : "-";
+            
+            let loteCompleto = clienteEncontrado.lote ? clienteEncontrado.lote.trim() : "";
+            if (clienteEncontrado.lote2 && clienteEncontrado.lote2.trim() !== "") {
+                loteCompleto += " " + clienteEncontrado.lote2.trim();
+            }
+            document.getElementById("lote").textContent = loteCompleto ? loteCompleto : "-";
+
+            const btnLlegar = document.getElementById("btn-como-llegar");
+            if (btnLlegar) {
+                let datoCoordenada = clienteEncontrado.coordenada ? clienteEncontrado.coordenada.trim() : "";
+                if (datoCoordenada !== "") {
+                    if (datoCoordenada.startsWith("http://") || datoCoordenada.startsWith("https://")) {
+                        btnLlegar.href = datoCoordenada;
+                    } else {
+                        btnLlegar.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(datoCoordenada)}`;
+                    }
+                    btnLlegar.classList.remove("disabled");
+                } else {
+                    let direccionTexto = `${nombreBarrio}, ${clienteEncontrado.zona}, Lote ${loteCompleto}`;
+                    btnLlegar.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(direccionTexto)}`;
+                    btnLlegar.classList.remove("disabled");
+                }
+            }
+
+            const btnMapa = document.getElementById("btn-ver-mapa");
+            if (btnMapa) {
+                if (nombreBarrio !== "") {
+                    let barrioSinEspacios = nombreBarrio.replaceAll(" ", "");
+                    btnMapa.href = `https://mattprofe.com.ar/alumno/metask/app184/mapas/${barrioSinEspacios}.jpg`;
+                    btnMapa.classList.remove("disabled");
+                } else {
+                    btnMapa.href = "#";
+                    btnMapa.classList.add("disabled");
+                }
+            }
+        } else {
+            alert("No se encontró ningún cliente con ese nombre.");
+            document.getElementById("nombre").textContent = "-";
+            document.getElementById("zona").textContent = "-";
+            document.getElementById("barrio").textContent = "-";
+            document.getElementById("lote").textContent = "-";
+            
+            const btnLlegar = document.getElementById("btn-como-llegar");
+            if (btnLlegar) btnLlegar.classList.add("disabled");
+
+            const btnMapa = document.getElementById("btn-ver-mapa");
+            if (btnMapa) btnMapa.classList.add("disabled");
+        }
+    }
+
+    // --- BÚSQUEDA DE BARRIOS ---
+    function ejecutarBusquedaBarrio() {
+        const valorBuscado = document.getElementById("browserBarrio").value.trim().toLowerCase();
+        
+        if (valorBuscado === "") {
+            alert("Escribí el nombre del barrio o la direccion que figura en la toma.");
+            return;
+        }
+
+        const barrioEncontrado = tablaBarrios.find(b => 
+            b.nombre.toLowerCase() === valorBuscado || 
+            b.toma.toLowerCase() === valorBuscado
+        );
+
+        const contenedor = document.getElementById("resultado-barrio");
+
+        if (barrioEncontrado) {
+            // Diseño calcado al buscador de clientes
+            let htmlCard = `<div class="mt-2">
+                                <h4 class="fw-bold text-primary mb-3">${barrioEncontrado.nombre}</h4>`;
+            
+            // Fila: Tipo
+            if (barrioEncontrado.tipo.trim() !== '') {
+                htmlCard += `<ul class="list-group list-group-horizontal mb-2">
+                                <li class="list-group-item w-25 fw-bold">Tipo:</li>
+                                <li class="list-group-item w-75">${barrioEncontrado.tipo}</li>
+                             </ul>`;
+            }
+
+            // Fila: Detalle
+            
+                htmlCard += `<ul class="list-group list-group-horizontal mb-2">
+                                <li class="list-group-item w-25 fw-bold">Detalle:</li>
+                                <li class="list-group-item w-75">${barrioEncontrado.detalle}</li>
+                             </ul>`;
+            
+
+            // Fila: Toma
+            if (barrioEncontrado.toma.trim() !== '') {
+                htmlCard += `<ul class="list-group list-group-horizontal mb-3">
+                                <li class="list-group-item w-25 fw-bold">Toma:</li>
+                                <li class="list-group-item w-75">${barrioEncontrado.toma}</li>
+                             </ul>`;
+            }
+
+            // Alerta de Tortuga
+            if (barrioEncontrado.tortuga.toLowerCase().trim() === 'si' || barrioEncontrado.tortuga.toLowerCase().trim() === 'sí') {
+                htmlCard += `<div class="alert alert-warning py-2 px-3 fw-bold mb-3" role="alert">
+                                ⚠️ Necesita Tortuga
+                             </div>`;
+            }
+
+            // Contenedor para alinear los botones sin que se peguen en mobile
+            htmlCard += `<div class="mt-3">`;
+
+            const formatearLinkGoogle = (dato) => {
+                let txt = dato.trim();
+                if (txt.startsWith("http://") || txt.startsWith("https://")) return txt;
+                return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(txt)}`;
+            };
+
+            // Botón Proveedores (Verde)
+            if (barrioEncontrado.proveedores && barrioEncontrado.proveedores.trim() !== '') {
+                htmlCard += `<a href="${formatearLinkGoogle(barrioEncontrado.proveedores)}" target="_blank" class="btn btn-success me-2 mb-2">Cómo llegar (Proveedores)</a>`;
+            }
+
+            // Botón Principal (Azul Marino)
+            if (barrioEncontrado.principal && barrioEncontrado.principal.trim() !== '') {
+                htmlCard += `<a href="${formatearLinkGoogle(barrioEncontrado.principal)}" target="_blank" class="btn text-white me-2 mb-2" style="background-color: #000080;">Cómo llegar (Principal)</a>`;
+            }
+
+            // Enlace Ver Mapa (Simple link)
+            if (barrioEncontrado.mapa && barrioEncontrado.mapa.trim() !== '') {
+                htmlCard += `<a href="https://mattprofe.com.ar/alumno/metask/app184/mapas/${barrioEncontrado.mapa.trim()}" target="_blank" class="btn btn-link mb-2 px-0 ms-2">Ver Mapa</a>`;
+            }
+
+            htmlCard += `</div></div>`; 
+            
+            contenedor.innerHTML = htmlCard;
+            
+        } else {
+            contenedor.innerHTML = `<div class="alert alert-danger" role="alert">No se encontró ningún barrio o toma con ese nombre.</div>`;
+        }
+    }
+</script>
+</body>
+</html>
