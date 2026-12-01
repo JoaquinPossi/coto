@@ -236,10 +236,10 @@
                     } else {
                         btnLlegar.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(datoCoordenada)}`;
                     }
-                    btnLlegar.classList.remove("disabled"); 
+                    btnLlegar.classList.remove("disabled");
                 } else {
                     let direccionTexto = `${nombreBarrio}, ${clienteEncontrado.zona}, Lote ${loteCompleto}`;
-                   btnMapa.href = `mapas/${barrioSinEspacios}.jpg`;
+                    btnLlegar.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(direccionTexto)}`;
                     btnLlegar.classList.remove("disabled");
                 }
             }
@@ -248,7 +248,7 @@
             if (btnMapa) {
                 if (nombreBarrio !== "") {
                     let barrioSinEspacios = nombreBarrio.replaceAll(" ", "");
-                    btnMapa.href = `https://mattprofe.com.ar/alumno/metask/app184/mapas/${barrioSinEspacios}.jpg`;
+                    btnMapa.href = `mapas/${barrioSinEspacios}.jpg`;
                     btnMapa.classList.remove("disabled");
                 } else {
                     btnMapa.href = "#";
@@ -333,7 +333,7 @@
 
             // Botón Proveedores (Verde)
             if (barrioEncontrado.proveedores && barrioEncontrado.proveedores.trim() !== '') {
-                htmlCard += `<a href="mapas/${barrioEncontrado.mapa.trim()}" target="_blank" class="btn btn-link mb-2 px-0 ms-2">Ver Mapa</a>`;
+                htmlCard += `<a href="${formatearLinkGoogle(barrioEncontrado.proveedores)}" target="_blank" class="btn btn-success me-2 mb-2">Cómo llegar (Proveedores)</a>`;
             }
 
             // Botón Principal (Azul Marino)
@@ -343,7 +343,7 @@
 
             // Enlace Ver Mapa (Simple link)
             if (barrioEncontrado.mapa && barrioEncontrado.mapa.trim() !== '') {
-                htmlCard += `<a href="https://mattprofe.com.ar/alumno/metask/app184/mapas/${barrioEncontrado.mapa.trim()}" target="_blank" class="btn btn-link mb-2 px-0 ms-2">Ver Mapa</a>`;
+                htmlCard += `<a href="mapas/${barrioEncontrado.mapa.trim()}" target="_blank" class="btn btn-link mb-2 px-0 ms-2">Ver Mapa</a>`;
             }
 
             htmlCard += `</div></div>`; 
